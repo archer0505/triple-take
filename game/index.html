@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRIPLE TAKE — One Word, Three Meanings</title>
+<style>
+  /* TRIPLE TAKE — Western casual word-game look (Wordle / NYT Games / Duolingo):
+     clean white canvas, slate text, vibrant green = correct/success,
+     warm amber = streak/score, vivid blue = primary buttons. */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 32px 16px 48px; }
+  header { text-align: center; margin-bottom: 20px; }
+  h1 {
+    margin: 0;
+    font-size: 48px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    line-height: 1.05;
+    color: #0f172a;
+  }
+  h1::after {
+    content: "";
+    display: block;
+    width: 72px; height: 6px;
+    margin: 10px auto 0;
+    background: #22c55e;
+    border-radius: 999px;
+  }
+  .tagline { margin: 12px 0 0; font-size: 18px; font-weight: 600; color: #475569; }
+  .stats {
+    display: flex; justify-content: space-between; gap: 8px;
+    background: #ffffff; color: #0f172a;
+    border: 1px solid #e2e8f0; border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    padding: 12px 16px; font-size: 15px; font-weight: 600;
+  }
+  .stats span b { color: #16a34a; }
+  .stats span:nth-child(2) b { color: #d97706; }
+  .stats span:nth-child(3) b { color: #2563eb; }
+  .progress { height: 10px; background: #e2e8f0; border-radius: 999px; margin: 16px 0; overflow: hidden; }
+  #progressFill { height: 100%; width: 0%; background: #22c55e; border-radius: 999px; transition: width 0.3s; }
+  .card {
+    background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 24px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  }
+  .hidden { display: none; }
+  .round-line { display: flex; justify-content: space-between; font-weight: 800; color: #0f172a; font-size: 16px; }
+  .round-line #timer { color: #2563eb; font-variant-numeric: tabular-nums; }
+  .defs { list-style: none; padding: 0; margin: 18px 0; counter-reset: d; }
+  .defs li {
+    counter-increment: d;
+    padding: 14px 14px 14px 52px;
+    margin-bottom: 12px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    position: relative;
+    font-size: 17px;
+    font-weight: 500;
+    color: #1e293b;
+  }
+  .defs li::before {
+    content: counter(d);
+    position: absolute; left: 12px; top: 50%;
+    transform: translateY(-50%);
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #16a34a; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 800;
+  }
+  .tries { font-size: 15px; font-weight: 600; color: #475569; margin-bottom: 10px; }
+  .tries .dot { font-size: 18px; letter-spacing: 3px; }
+  .tries .dot.on { color: #f59e0b; }
+  .tries .dot.off { color: #cbd5e1; }
+  .hint-chip {
+    display: inline-block; background: #fef3c7; border: 1px solid #f59e0b;
+    color: #92400e;
+    border-radius: 999px; padding: 6px 14px; margin-bottom: 12px; font-weight: 800;
+  }
+  .hint-chip.hidden { display: none; }
+  form { display: flex; gap: 10px; margin: 10px 0; }
+  #answerInput {
+    flex: 1; min-width: 0; font-size: 20px; font-weight: 700; padding: 14px 16px;
+    border: 2px solid #cbd5e1; border-radius: 14px;
+    background: #fff; color: #0f172a;
+    text-transform: uppercase; letter-spacing: 2px;
+    outline: none;
+  }
+  #answerInput:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
+  #answerInput:disabled { background: #f1f5f9; color: #94a3b8; }
+  button {
+    font-size: 16px; padding: 12px 18px; border-radius: 999px;
+    border: none; cursor: pointer; font-weight: 800;
+    transition: background 0.15s, transform 0.05s;
+  }
+  button:active { transform: scale(0.97); }
+  #submitBtn { background: #2563eb; color: #fff; border-radius: 14px; padding: 12px 22px; }
+  #submitBtn:hover { background: #1d4ed8; }
+  #submitBtn:disabled { background: #94a3b8; cursor: default; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .actions button { flex: 1; min-width: 90px; background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0; }
+  .actions button:hover { background: #e2e8f0; }
+  .actions button:disabled { background: #f8fafc; color: #94a3b8; cursor: default; }
+  #hintBtn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  #hintBtn:hover { background: #fde68a; }
+  .feedback { min-height: 28px; margin-top: 14px; font-size: 17px; font-weight: 700; }
+  .feedback.good { color: #16a34a; }
+  .feedback.bad { color: #dc2626; }
+  .feedback.info { color: #475569; }
+  .tried { font-size: 14px; color: #64748b; min-height: 20px; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+  .shake { animation: shake 0.4s; }
+  .big-score { font-size: 64px; font-weight: 900; color: #16a34a; text-align: center; margin: 8px 0; line-height: 1; }
+  .end-stats { text-align: center; font-size: 17px; font-weight: 600; color: #334155; margin-bottom: 16px; }
+  #endCard h2 { color: #0f172a; font-weight: 900; }
+  #endCard h3 { color: #0f172a; font-weight: 800; }
+  #reviewList { padding-left: 20px; font-size: 15px; color: #334155; }
+  #reviewList li { margin-bottom: 10px; }
+  #reviewList li strong { color: #16a34a; }
+  #playAgainBtn { width: 100%; background: #16a34a; color: #fff; margin-top: 14px; padding: 14px; font-size: 17px; }
+  #playAgainBtn:hover { background: #15803d; }
+  footer { margin-top: 20px; font-size: 14px; color: #64748b; text-align: center; }
+  footer p { margin: 6px 0; }
+  footer strong { color: #334155; }
+  @media (max-width: 480px) {
+    .wrap { padding: 24px 12px 40px; }
+    h1 { font-size: 36px; }
+    .tagline { font-size: 16px; }
+    .card { padding: 18px; border-radius: 16px; }
+    .stats { font-size: 14px; padding: 10px 12px; }
+    #answerInput { font-size: 18px; }
+    #submitBtn { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>TRIPLE TAKE</h1>
+    <p class="tagline">One word. Three meanings. Can you take all three?</p>
+  </header>
+
+  <div class="stats">
+    <span>Round <b id="roundStat">1 / 10</b></span>
+    <span>Score <b id="scoreStat">0</b></span>
+    <span>Streak <b id="streakStat">0</b></span>
+  </div>
+  <div class="progress"><div id="progressFill"></div></div>
+
+  <section id="gameCard" class="card">
+    <div class="round-line"><span id="roundLabel">Round 1 / 10</span><span id="timer">0.0s</span></div>
+    <ol id="defs" class="defs"></ol>
+    <div class="tries">Tries left: <span id="triesDots" class="dot"></span></div>
+    <div id="hintChip" class="hint-chip hidden"></div>
+    <form id="answerForm">
+      <input id="answerInput" type="text" autocomplete="off" autocapitalize="characters"
+             spellcheck="false" placeholder="TYPE THE WORD" maxlength="20">
+      <button type="submit" id="submitBtn">Guess</button>
+    </form>
+    <div id="tried" class="tried"></div>
+    <div id="feedback" class="feedback" aria-live="polite"></div>
+    <div class="actions">
+      <button id="hintBtn" type="button">Hint (&minus;20)</button>
+      <button id="skipBtn" type="button">Skip &rarr;</button>
+      <button id="restartBtn" type="button">Restart</button>
+    </div>
+  </section>
+
+  <section id="endCard" class="card hidden">
+    <h2 style="text-align:center;margin:0;">Game Over</h2>
+    <div class="big-score" id="finalScore">0</div>
+    <div class="end-stats" id="endStats"></div>
+    <h3>Review the words</h3>
+    <ol id="reviewList"></ol>
+    <button id="playAgainBtn" type="button">Play Again</button>
+  </section>
+
+  <footer>
+    <p><strong>How to play:</strong> all three clues describe the same English word. Type it and press Enter. 3 tries per round. Correct = 100 points + a speed bonus (up to +50) + a streak bonus (+25 per consecutive correct answer, up to +100).</p>
+    <p>One hint per round reveals the first letter and costs 20 points. Press R to restart (when the answer box is not focused) and H for a hint. 10 rounds, drawn at random from 80 words.</p>
+    <p>Self-contained: no network, no sign-up, no tracking. Works offline.</p>
+  </footer>
+</main>
+
+<script>
+"use strict";
+
+/* 80-word bank. Every word genuinely has all three listed meanings. */
+var WORDS = [
+  { w: "BAT",    defs: ["A flying mammal that sleeps upside down", "A wooden club used to hit a baseball", "To blink quickly (bat your eyelashes)"] },
+  { w: "BANK",   defs: ["The side of a river", "A place that keeps money safe", "To tilt to one side, as a plane does in a turn"] },
+  { w: "ROCK",   defs: ["A hard stone", "A style of loud music with guitars", "To gently move a baby back and forth to sleep"] },
+  { w: "FAIR",   defs: ["Just and honest", "A travelling show with rides and games", "Light in colour, as in fair hair"] },
+  { w: "LIGHT",  defs: ["Not heavy", "The brightness that lets you see", "To set fire to something"] },
+  { w: "DATE",   defs: ["A day on the calendar", "A sweet brown fruit", "A romantic meeting with someone"] },
+  { w: "SEAL",   defs: ["A sea animal with flippers", "To close something tightly", "A stamp pressed into wax"] },
+  { w: "SPRING", defs: ["The season after winter", "A coiled piece of metal that bounces back", "A place where water comes out of the ground"] },
+  { w: "MATCH",  defs: ["A small stick used to make fire", "A sports contest between two teams", "To go well together, as colours do"] },
+  { w: "WAVE",   defs: ["A moving ridge of water in the sea", "To move your hand from side to side in greeting", "A sudden increase, as in a heat wave"] },
+  { w: "COACH",  defs: ["A person who trains athletes", "A large bus for long trips", "To teach or train someone"] },
+  { w: "PLANE",  defs: ["An aircraft that flies", "A flat surface", "A tool for smoothing wood"] },
+  { w: "NAIL",   defs: ["The hard cover at the end of a finger", "A small metal pin hammered into wood", "To do something perfectly (to nail it)"] },
+  { w: "DUCK",   defs: ["A water bird with a flat beak", "To lower your head quickly to avoid something", "A score of zero in cricket"] },
+  { w: "FAN",    defs: ["A device that moves air to cool you", "A person who admires a star or a team", "To blow air on a fire to make it burn stronger"] },
+  { w: "MINT",   defs: ["A green herb used in tea and sweets", "The place where coins are made", "Perfectly new, as in mint condition"] },
+  { w: "PUNCH",  defs: ["A hard hit with a closed fist", "A sweet drink mixed in a bowl", "To make a hole with a special tool"] },
+  { w: "STICK",  defs: ["A thin piece of wood", "To attach with glue", "To keep going and not give up (stick with it)"] },
+  { w: "CRANE",  defs: ["A tall bird with a long neck", "A machine that lifts heavy loads", "To stretch your neck to see something"] },
+  { w: "BARK",   defs: ["The sound a dog makes", "The rough outer skin of a tree", "A three-masted sailing ship"] },
+  { w: "BOW",    defs: ["To bend forward as a sign of respect", "A weapon that shoots arrows", "The front part of a ship"] },
+  { w: "BOOK",   defs: ["A set of printed pages bound together", "To reserve a seat or a room", "For the police to charge someone with an offence"] },
+  { w: "BREAK",  defs: ["To smash something into pieces", "A short rest from work", "For news to suddenly become known"] },
+  { w: "CAST",   defs: ["To throw something", "All the actors in a play", "A hard plaster cover for a broken bone"] },
+  { w: "CHANGE", defs: ["To become different", "Coins given back after paying", "A fresh set of clothes"] },
+  { w: "CHECK",  defs: ["To look at something carefully", "A written order to pay money from a bank", "An attack on the king in chess"] },
+  { w: "CHIP",   defs: ["A thin slice of fried potato", "The tiny brain of a computer", "A round counter used in poker"] },
+  { w: "CLIP",   defs: ["To cut with scissors", "A small metal piece that holds papers together", "A short piece of video"] },
+  { w: "CLUB",   defs: ["A group of people who meet regularly", "A heavy stick used as a weapon", "A place where people dance to loud music at night"] },
+  { w: "COAT",   defs: ["A long outer garment worn in cold weather", "A layer of paint", "To cover a surface with a layer"] },
+  { w: "COLD",   defs: ["Having a low temperature", "A common illness with a runny nose", "Unfriendly in manner"] },
+  { w: "COUNT",  defs: ["To add up numbers one by one", "A European nobleman", "The total number of things"] },
+  { w: "CRASH",  defs: ["A violent collision", "A sudden fall in prices", "When a computer suddenly stops working"] },
+  { w: "CROP",   defs: ["Plants grown on a farm for food", "To cut the edges off a photo", "A short whip used in horse riding"] },
+  { w: "CROSS",  defs: ["The symbol of the Christian faith", "To go from one side to the other", "Annoyed and in a bad mood"] },
+  { w: "CROWN",  defs: ["The gold headpiece worn by a king or queen", "To make someone a king or queen", "The top of a person's head"] },
+  { w: "CURRENT", defs: ["A flow of water in a river or the sea", "A flow of electricity", "Happening now, at the present time"] },
+  { w: "DASH",   defs: ["To run very quickly", "The long line used in writing", "A small amount, as in a dash of salt"] },
+  { w: "DECK",   defs: ["The floor of a ship", "A set of playing cards", "To decorate a place for a celebration"] },
+  { w: "DRAFT",  defs: ["A cold current of air through a room", "An early version of a piece of writing", "To choose someone for a sports team"] },
+  { w: "DROP",   defs: ["To let something fall", "A tiny amount of liquid", "To stop taking part in something"] },
+  { w: "DRY",    defs: ["Not wet", "A wine that is not sweet", "A joke told without any emotion (dry humour)"] },
+  { w: "DIVE",   defs: ["To jump headfirst into water", "A cheap, shabby bar", "A sudden fall in value"] },
+  { w: "EDGE",   defs: ["The border of a surface", "A small advantage over others", "To move slowly and carefully sideways"] },
+  { w: "FALL",   defs: ["To drop down from a height", "The season after summer (autumn)", "A waterfall"] },
+  { w: "FAST",   defs: ["Moving very quickly", "To go without food for a time", "Firmly fixed and not moving"] },
+  { w: "FILE",   defs: ["A folder that holds papers", "A metal tool for smoothing rough edges", "To officially hand in a document"] },
+  { w: "FILL",   defs: ["To make something full", "Enough to satisfy, as in eat your fill", "To repair a tooth by putting material in a hole"] },
+  { w: "FIRE",   defs: ["Burning flames", "To shoot a gun", "To dismiss someone from a job"] },
+  { w: "FIRM",   defs: ["A business company", "Solid and not soft to the touch", "Determined and not changing your mind"] },
+  { w: "FIT",    defs: ["To be the right size", "A sudden attack of coughing", "To put a lock into a door"] },
+  { w: "FLAT",   defs: ["A set of rooms forming a home (British English)", "Level, with no slope", "A tyre with no air in it"] },
+  { w: "FLY",    defs: ["A small insect with wings", "To travel through the air", "The opening at the front of a pair of trousers"] },
+  { w: "FOOT",   defs: ["The part of the body at the end of the leg", "A unit of length equal to 12 inches", "The bottom of a mountain"] },
+  { w: "FORCE",  defs: ["Great physical strength", "A group of soldiers or police", "To make someone do something against their will"] },
+  { w: "FRAME",  defs: ["A border around a picture", "The structure that supports a building", "To falsely make someone look guilty"] },
+  { w: "FREE",   defs: ["Costing no money", "Not busy, with time available", "To release someone from prison"] },
+  { w: "FRESH",  defs: ["Recently made, not stale", "Water that is not salty", "Not tired, full of energy"] },
+  { w: "GROUND", defs: ["The surface of the earth", "Crushed coffee beans", "To punish a child by not letting them go out"] },
+  { w: "GUARD",  defs: ["A person employed to protect a place", "A protective cover on a machine", "The person in charge of a train (British English)"] },
+  { w: "HAND",   defs: ["The part at the end of the arm", "The cards held by one player", "To give something to someone"] },
+  { w: "HARD",   defs: ["Difficult to do", "Solid and not soft", "A strong alcoholic drink (hard liquor)"] },
+  { w: "HEAD",   defs: ["The top part of the body", "The person in charge of a school or company", "To move in a particular direction"] },
+  { w: "HEART",  defs: ["The organ that pumps blood around the body", "The central, most important part of something", "One of the four suits in a pack of cards"] },
+  { w: "HIGH",   defs: ["Far above the ground", "A musical note of high pitch", "A feeling of great happiness or excitement"] },
+  { w: "HOLD",   defs: ["To grasp something in your hand", "A grip used in wrestling", "The cargo space below the deck of a ship"] },
+  { w: "HOLE",   defs: ["An empty space in a surface", "The cup in the ground on a golf course", "A weak point in an argument"] },
+  { w: "HOOK",   defs: ["A curved piece of metal for hanging things on", "A swinging punch in boxing", "To catch a fish with a hook"] },
+  { w: "HOST",   defs: ["A person who invites guests to their home", "To present a television programme", "A very large number of people or things"] },
+  { w: "HOUSE",  defs: ["A building where people live", "To provide a home for someone", "One part of a parliament"] },
+  { w: "JAM",    defs: ["A sweet spread made from fruit and sugar", "A long line of cars that cannot move", "To play music together informally"] },
+  { w: "KICK",   defs: ["To hit something with your foot", "A sudden strong effect, as in a drink with a kick", "To give up a habit (kick the habit)"] },
+  { w: "KING",   defs: ["A man who rules a country", "The most important piece in chess", "The leading person in a field of work"] },
+  { w: "KNOT",   defs: ["A fastening made by tying a rope", "A unit of speed for ships", "A painful tight spot in a muscle"] },
+  { w: "LAP",    defs: ["The top of your legs when you are sitting down", "One complete circuit of a running track", "To drink by scooping with the tongue, as a cat does"] },
+  { w: "LATE",   defs: ["Not on time", "Dead, as in the late queen", "Near the end of the day"] },
+  { w: "LEAF",   defs: ["A flat green part of a plant", "A single sheet of paper in a book", "To turn over pages quickly"] },
+  { w: "LEFT",   defs: ["The side opposite the right", "The past tense of leave", "The political groups that support social equality"] },
+  { w: "LET",    defs: ["To allow something to happen", "A point that is played again in tennis", "To rent out a house (British English)"] },
+  { w: "LEVEL",  defs: ["Flat and even, with no slope", "A tool that shows if a surface is horizontal", "A stage in a video game"] }
+];
+
+var TOTAL_ROUNDS = 10;
+var MAX_TRIES = 3;
+var TRANSITION_MS = 1400;
+var REVEAL_MS = 1800;
+
+function el(id) { return document.getElementById(id); }
+
+var state = {
+  rounds: [], index: 0, score: 0, streak: 0, bestStreak: 0, correct: 0,
+  triesLeft: MAX_TRIES, hintUsed: false, roundStart: 0, locked: false,
+  tried: [], transitionTimer: null, timerInterval: null, finished: false
+};
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function timeBonus(elapsedSec) {
+  return Math.max(0, 50 - Math.floor(elapsedSec) * 5);
+}
+
+function currentWord() { return state.rounds[state.index]; }
+
+function renderStats() {
+  el("roundStat").textContent = (Math.min(state.index, TOTAL_ROUNDS - 1) + 1) + " / " + TOTAL_ROUNDS;
+  el("scoreStat").textContent = String(state.score);
+  el("streakStat").textContent = state.streak;
+  el("progressFill").style.width = (state.index / TOTAL_ROUNDS * 100) + "%";
+}
+
+function renderTries() {
+  var dots = "";
+  for (var i = 0; i < MAX_TRIES; i++) {
+    dots += i < state.triesLeft
+      ? '<span class="dot on">&#9679;</span>'
+      : '<span class="dot off">&#9679;</span>';
+  }
+  el("triesDots").innerHTML = dots;
+}
+
+function setFeedback(text, kind) {
+  var f = el("feedback");
+  f.textContent = text;
+  f.className = "feedback" + (kind ? " " + kind : "");
+}
+
+function stopTimer() {
+  if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+}
+
+function startTimer() {
+  stopTimer();
+  state.timerInterval = setInterval(function () {
+    var s = (Date.now() - state.roundStart) / 1000;
+    el("timer").textContent = s.toFixed(1) + "s";
+  }, 100);
+}
+
+function showRound() {
+  var word = currentWord();
+  state.triesLeft = MAX_TRIES;
+  state.hintUsed = false;
+  state.locked = false;
+  state.tried = [];
+  el("roundLabel").textContent = "Round " + (state.index + 1) + " / " + TOTAL_ROUNDS;
+  el("timer").textContent = "0.0s";
+  el("defs").innerHTML = word.defs.map(function (d) { return "<li>" + d + "</li>"; }).join("");
+  el("hintChip").textContent = "";
+  el("hintChip").className = "hint-chip hidden";
+  el("hintBtn").disabled = false;
+  el("tried").textContent = "";
+  setFeedback("", "");
+  var input = el("answerInput");
+  input.value = "";
+  input.disabled = false;
+  el("submitBtn").disabled = false;
+  state.roundStart = Date.now();
+  renderStats();
+  renderTries();
+  startTimer();
+  input.focus();
+}
+
+function nextRound() {
+  if (state.transitionTimer) { clearTimeout(state.transitionTimer); state.transitionTimer = null; }
+  state.index++;
+  renderStats();
+  if (state.index >= TOTAL_ROUNDS) { endGame(); } else { showRound(); }
+}
+
+function submitGuess() {
+  if (state.locked || state.finished) { return; }
+  var input = el("answerInput");
+  var raw = input.value.trim().toUpperCase().replace(/[^A-Z]/g, "");
+  if (!raw) { setFeedback("Type a word first.", "info"); return; }
+  if (state.tried.indexOf(raw) !== -1) {
+    setFeedback("You already tried " + raw + " — try another word.", "info");
+    input.value = "";
+    input.focus();
+    return;
+  }
+  var word = currentWord();
+  if (raw === word.w) {
+    state.locked = true;
+    stopTimer();
+    var elapsed = (Date.now() - state.roundStart) / 1000;
+    var tb = timeBonus(elapsed);
+    state.streak++;
+    var sb = Math.min((state.streak - 1) * 25, 100);
+    var pts = 100 + tb + sb;
+    state.score += pts;
+    state.correct++;
+    if (state.streak > state.bestStreak) { state.bestStreak = state.streak; }
+    setFeedback("Correct! " + word.w + " — +" + pts + " pts (100 + time " + tb + " + streak " + sb + ")", "good");
+    input.disabled = true;
+    el("submitBtn").disabled = true;
+    renderStats();
+    state.transitionTimer = setTimeout(nextRound, TRANSITION_MS);
+  } else {
+    state.tried.push(raw);
+    state.triesLeft--;
+    state.streak = 0;
+    renderStats();
+    renderTries();
+    el("tried").textContent = "Tried: " + state.tried.join(", ");
+    if (state.triesLeft > 0) {
+      setFeedback("Not quite — " + state.triesLeft + (state.triesLeft === 1 ? " try" : " tries") + " left.", "bad");
+      var card = el("gameCard");
+      card.className = "card shake";
+      setTimeout(function () { card.className = "card"; }, 400);
+      input.value = "";
+      input.focus();
+    } else {
+      state.locked = true;
+      stopTimer();
+      setFeedback("Out of tries — the word was " + word.w + ".", "bad");
+      input.disabled = true;
+      el("submitBtn").disabled = true;
+      state.transitionTimer = setTimeout(nextRound, REVEAL_MS);
+    }
+  }
+}
+
+function useHint() {
+  if (state.locked || state.finished || state.hintUsed) { return; }
+  state.hintUsed = true;
+  state.score = Math.max(0, state.score - 20);
+  var word = currentWord();
+  var chip = el("hintChip");
+  chip.textContent = "Starts with: " + word.w.charAt(0);
+  chip.className = "hint-chip";
+  el("hintBtn").disabled = true;
+  var input = el("answerInput");
+  if (!input.value) { input.value = word.w.charAt(0); }
+  setFeedback("Hint used: -20 pts. The word starts with " + word.w.charAt(0) + ".", "info");
+  renderStats();
+  input.focus();
+}
+
+function skipRound() {
+  if (state.locked || state.finished) { return; }
+  state.locked = true;
+  stopTimer();
+  state.streak = 0;
+  renderStats();
+  setFeedback("Skipped — the word was " + currentWord().w + ".", "info");
+  el("answerInput").disabled = true;
+  el("submitBtn").disabled = true;
+  state.transitionTimer = setTimeout(nextRound, TRANSITION_MS);
+}
+
+function endGame() {
+  state.finished = true;
+  stopTimer();
+  el("gameCard").className = "card hidden";
+  el("endCard").className = "card";
+  el("progressFill").style.width = "100%";
+  el("finalScore").textContent = String(state.score);
+  var acc = Math.round(state.correct / TOTAL_ROUNDS * 100);
+  el("endStats").textContent = state.correct + " / " + TOTAL_ROUNDS + " correct  ·  Best streak " + state.bestStreak + "  ·  Accuracy " + acc + "%";
+  el("reviewList").innerHTML = state.rounds.map(function (r) {
+    return "<li><strong>" + r.w + "</strong> — " + r.defs.join(" | ") + "</li>";
+  }).join("");
+}
+
+function startGame() {
+  if (state.transitionTimer) { clearTimeout(state.transitionTimer); state.transitionTimer = null; }
+  stopTimer();
+  state.rounds = shuffle(WORDS).slice(0, TOTAL_ROUNDS);
+  state.index = 0;
+  state.score = 0;
+  state.streak = 0;
+  state.bestStreak = 0;
+  state.correct = 0;
+  state.finished = false;
+  el("endCard").className = "card hidden";
+  el("gameCard").className = "card";
+  showRound();
+}
+
+el("answerForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  submitGuess();
+});
+el("hintBtn").addEventListener("click", useHint);
+el("skipBtn").addEventListener("click", skipRound);
+el("restartBtn").addEventListener("click", startGame);
+el("playAgainBtn").addEventListener("click", startGame);
+
+/* R restarts and H hints only when the answer box is not focused, so
+   typing words that contain R or H is never interrupted. */
+document.addEventListener("keydown", function (e) {
+  if (document.activeElement === el("answerInput")) { return; }
+  if (e.key === "r" || e.key === "R") { startGame(); }
+  if (e.key === "h" || e.key === "H") { useHint(); }
+});
+
+startGame();
+
+/* Small handle for automated testing; harmless in the browser. */
+if (typeof window !== "undefined") {
+  window.TRIPLE_TAKE = {
+    WORDS: WORDS,
+    state: state,
+    startGame: startGame,
+    submitGuess: submitGuess,
+    useHint: useHint,
+    skipRound: skipRound,
+    nextRound: nextRound,
+    timeBonus: timeBonus,
+    currentWord: currentWord,
+    advanceNow: function () {
+      if (state.transitionTimer) { clearTimeout(state.transitionTimer); state.transitionTimer = null; }
+      nextRound();
+    }
+  };
+}
+</script>
+</body>
+</html>
