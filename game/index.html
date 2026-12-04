@@ -315,7 +315,7 @@ function currentWord() { return state.rounds[state.index]; }
 function renderStats() {
   el("roundStat").textContent = (Math.min(state.index, TOTAL_ROUNDS - 1) + 1) + " / " + TOTAL_ROUNDS;
   el("scoreStat").textContent = String(state.score);
-  el("streakStat").textContent = state.streak;
+  el("streakStat").textContent = String(state.streak);
   el("progressFill").style.width = (state.index / TOTAL_ROUNDS * 100) + "%";
 }
 
